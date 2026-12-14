@@ -1,0 +1,12 @@
+// Pass-the-Hash / Lateral Movement (T1021.002)
+// Logic: tài khoản domain đặc quyền (it.admin, Domain Admin) đăng nhập LogonType 3 (network)
+// vào WS02 từ IP của Kali (192.168.48.50) — không phải máy trạm thường dùng — kèm 4672
+// (được gán đặc quyền đặc biệt). Pass-the-Hash bỏ qua bước nhập mật khẩu hoàn toàn.
+//
+// Lưu ý field: 4672 ghi tài khoản ở SubjectUserName, KHÔNG phải TargetUserName như 4624/4625.
+// Trong lab, 192.168.48.50 là Kali — môi trường khác cần thay bằng allowlist IP máy trạm hợp lệ.
+index=wineventlog host=WS02 source="XmlWinEventLog:Security" EventCode IN (4624,4672) earliest=-60m latest=now
+| eval src_ip=replace(IpAddress,"^::ffff:","")
+| search (EventCode=4624 AND LogonType=3 AND src_ip="192.168.48.50") OR (EventCode=4672 AND SubjectUserName="it.admin")
+| table _time EventCode TargetUserName SubjectUserName LogonType src_ip
+| sort _time

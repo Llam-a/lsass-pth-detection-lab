@@ -1,0 +1,17 @@
+// Defense Evasion qua PowerShell (T1562.001) — tắt/loại trừ Defender
+// Logic: Script Block Logging (4104) ghi lại toàn bộ nội dung script chạy, kể cả
+// cmdlet thực thi ngay trong phiên (không tạo tiến trình mới -> Sysmon EID 1 không
+// thấy được, chỉ 4104 thấy).
+//
+// Cạm bẫy thật đã gặp: regex khớp "Add-MpPreference|Set-MpPreference" ban đầu bắt luôn
+// một block script rất dài — module PowerShell của Defender tự động nạp mỗi phiên, bên
+// trong nó ĐỊNH NGHĨA các hàm cùng tên nên bị khớp theo tên hàm, không phải vì ai đó gọi
+// lệnh. Fix bằng cách lọc độ dài (lệnh thật của attacker ngắn, định nghĩa module dài
+// hàng nghìn ký tự) + dedup.
+index=wineventlog host=WS01 source="*PowerShell/Operational" EventCode=4104 earliest=-90m latest=now
+| regex ScriptBlockText="(Add-MpPreference|Set-MpPreference|DisableRealtimeMonitoring)"
+| eval len=len(ScriptBlockText)
+| where len < 200
+| dedup ScriptBlockText
+| table _time len ScriptBlockText
+| sort _time

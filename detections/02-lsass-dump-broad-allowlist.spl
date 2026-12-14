@@ -1,0 +1,19 @@
+// LSASS Access — tầng rộng, allowlist nguồn + lọc theo quyền (T1003.001)
+// Logic: bắt MỌI tiến trình truy cập LSASS, trừ danh sách cho phép. Rộng hơn rule
+// CallTrace nên bắt được cả kỹ thuật dump không qua comsvcs/dbghelp/dbgcore — nhưng
+// đổi lại cần tuning liên tục theo môi trường.
+//
+// Lịch sử thật của rule này (3 phiên bản, ghi lại để không lặp lại sai lầm):
+// V1 — chỉ allowlist theo tên tiến trình: 49 false positive (xem 05-lsass-broad-fp.png).
+//      Nguyên nhân: GrantedAccess=0x1000 (chỉ "query" thông tin, không đọc bộ nhớ) bị
+//      coi nhầm là đáng ngờ — EdgeUpdate, compattelrunner, sysmon64, taskhostw, vmtoolsd
+//      đều tạo 0x1000 một cách hợp lệ và thường xuyên.
+// V2 — thêm điều kiện loại 0x1000/0x1400 (quyền đọc thực sự cần 0x1010/0x1410/0x1fffff).
+//      Giảm nhiễu đáng kể nhưng vẫn cần allowlist tên tiến trình đặc thù môi trường
+//      (xem 06-lsass-broad-tuned.png — vẫn còn taskhostw.exe/sysmon64.exe hợp lệ lẫn vào).
+// V3 — rule hiện tại dưới đây.
+index=sysmon EventCode=10 TargetImage="*\\lsass.exe" earliest=-24h latest=now
+| eval SourceProc=lower(replace(SourceImage,".*\\\\",""))
+| search NOT SourceProc IN ("svchost.exe","wininit.exe","msmpeng.exe","msmpengcp.exe","csrss.exe","services.exe","wmiprvse.exe","sysmon64.exe","taskhostw.exe","vmtoolsd.exe")
+| search GrantedAccess!="0x1000" AND GrantedAccess!="0x1400"
+| table _time host SourceProc GrantedAccess CallTrace

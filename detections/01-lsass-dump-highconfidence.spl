@@ -1,0 +1,10 @@
+// LSASS Credential Dump — độ tin cậy cao, theo CallTrace (T1003.001)
+// Logic: Sysmon EID 10 (ProcessAccess) nhắm vào lsass.exe, lọc theo CallTrace chứa
+// comsvcs.dll/dbghelp.dll/dbgcore.dll — đây là "dấu vân tay" kỹ thuật của hành vi dump
+// bộ nhớ qua MiniDump API, khác hẳn truy cập LSASS bình thường của tiến trình hệ thống.
+//
+// Đã kiểm chứng bằng dữ liệu thật: chạy trên toàn bộ lab trong 24h, ra ĐÚNG 2 sự kiện —
+// khớp chính xác với 2 lần dump thật đã thực hiện (lần đầu bị Defender chặn vẫn để lại
+// CallTrace trước khi bị chặn; lần hai thành công). 0 false positive.
+index=sysmon EventCode=10 TargetImage="*\\lsass.exe" (CallTrace="*comsvcs.dll*" OR CallTrace="*dbghelp.dll*" OR CallTrace="*dbgcore.dll*") earliest=-24h latest=now
+| table _time host SourceImage GrantedAccess CallTrace
