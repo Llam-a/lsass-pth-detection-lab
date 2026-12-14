@@ -41,7 +41,7 @@ flowchart LR
 
 ## Tấn công
 
-> 📄 Các bước tái hiện đầy đủ ở [`ATTACK.md`](ATTACK.md).
+> 📄 Các bước tái hiện ở [`ATTACK.md`](ATTACK.md).
 
 | Giờ | Máy | Hành động | Kỹ thuật |
 |---|---|---|---|
@@ -71,8 +71,7 @@ Trích NTLM hash rồi Pass-the-Hash sang WS02 (ảnh pypykatz đã cắt bỏ d
 
 ## Detection
 
-Ba rule, mỗi rule bắt một giai đoạn của chuỗi tấn công. Tất cả đã chạy trên dữ liệu tấn công
-thật và lưu thành scheduled alert.
+Ba rule, mỗi rule bắt một giai đoạn của chuỗi tấn công. 
 
 ### 1. Dump LSASS (T1003.001)
 
@@ -82,8 +81,7 @@ index=sysmon EventCode=10 TargetImage="*\\lsass.exe" (CallTrace="*comsvcs.dll*" 
 ```
 
 Sysmon EID 10 ghi lại việc một tiến trình truy cập LSASS. Nếu `CallTrace` (ngăn xếp gọi hàm)
-đi qua `comsvcs.dll`/`dbghelp.dll`/`dbgcore.dll` thì gần như chắc chắn là thao tác dump bộ
-nhớ, không phải truy cập bình thường. Chạy trên 24h: **đúng 2 sự kiện, khớp 2 lần dump thật,
+đi qua `comsvcs.dll`/`dbghelp.dll`/`dbgcore.dll` thì gần như là dump bộ nhớ. Chạy trên 24h: **đúng 2 sự kiện, khớp 2 lần dump thật,
 0 báo nhầm.**
 
 ![CallTrace — 2/2 sự kiện đúng](screenshots/07-lsass-calltrace-highconf.png)
@@ -100,8 +98,7 @@ index=wineventlog host=WS01 source="*PowerShell/Operational" EventCode=4104 earl
 ```
 
 Script Block Logging (4104) ghi lại nội dung script, kể cả lệnh chạy ngay trong phiên
-PowerShell (không tạo tiến trình mới → Sysmon EID 1 không thấy). Điều kiện `len < 200` là
-cần thiết: regex ban đầu khớp luôn một block dài hàng nghìn ký tự — module Defender tự nạp
+PowerShell (không tạo tiến trình mới → Sysmon EID 1 không thấy). Điều kiện `len < 200` là: regex ban đầu khớp luôn một block dài hàng nghìn ký tự — module Defender tự nạp
 mỗi phiên có **định nghĩa** các hàm cùng tên, bị khớp theo tên hàm chứ không phải vì ai gọi
 lệnh thật. Lọc độ dài loại bỏ nhiễu đó.
 
@@ -122,7 +119,7 @@ index=wineventlog host=WS02 source="XmlWinEventLog:Security" EventCode IN (4624,
 ![4624 Type 3 + 4672 cho it.admin](screenshots/04-lateral-movement-detect.png)
 
 **Lưu ý field:** `4672` ghi tài khoản ở `SubjectUserName`, **không phải** `TargetUserName`
-như `4624`/`4625` — nhầm field này rule sẽ không bao giờ khớp.
+như `4624`/`4625`.
 
 ---
 
